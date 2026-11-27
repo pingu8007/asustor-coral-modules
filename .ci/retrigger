@@ -3,3 +3,4 @@
 # The build runs on pushes that touch the workflow, config/, scripts/ or .ci/.
 # The AI maintainer has no GitHub API token and cannot press "Re-run", so a
 # scheduled retry appends a line here and pushes. Each line records why.
+2026-11-27T21:16:31Z scheduled retry 1/3: previous run 46021799035 downloaded at 44270 B/s, below MIN_DOWNLOAD_BPS 350000
