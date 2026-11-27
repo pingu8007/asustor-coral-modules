@@ -1,0 +1,5 @@
+# CI retrigger stamp
+#
+# The build runs on pushes that touch the workflow, config/, scripts/ or .ci/.
+# The AI maintainer has no GitHub API token and cannot press "Re-run", so a
+# scheduled retry appends a line here and pushes. Each line records why.

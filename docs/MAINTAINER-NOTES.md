@@ -45,6 +45,21 @@ future maintainers, human or AI, who start without the original conversation.
 3. The download cache is saved only when a job succeeds, so failed runs
    re-download.
 
+## SourceForge downloads
+
+- On 2026-11-27 two runs stalled for 30+ minutes downloading the kernel
+  tarball from SourceForge, while the ASUSTOR toolchain download took 2 s.
+- `scripts/fetch-sourceforge.sh` now probes all mirrors (2 MiB each, in
+  parallel) and downloads from the fastest. Mirrors are addressed with
+  `downloads.sourceforge.net/...?use_mirror=<id>`; earlier successful
+  downloads were redirected to signed URLs, so do not build mirror URLs by
+  hand.
+- The download must average at least `MIN_DOWNLOAD_BPS` (350,000 B/s, the
+  speed of the last successful download on 2026-11-15). Slower downloads
+  fail with exit code 3 and `::error::download too slow`.
+- Without an API token the AI cannot press "Re-run". A retry appends a line
+  to `.ci/retrigger` and pushes, which triggers the workflow.
+
 ## Reading CI without credentials
 
 For a public repo the unauthenticated GitHub API returns run status, job

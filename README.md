@@ -40,7 +40,7 @@ The [workflow][wf] runs on GitHub Actions:
    `load.sh`, `BUILD_INFO` and the symbol CRC list.
 6. On `main`, publishes that tarball as a GitHub release.
 
-A push that touches the workflow, `config/` or `scripts/` triggers a build with
+A push that touches the workflow, `config/`, `scripts/` or `.ci/` triggers a build with
 the defaults. "Run workflow" lets you override every input.
 
 [wf]: .github/workflows/build-coral-modules.yml

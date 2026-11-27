@@ -20,6 +20,7 @@ on:
       - ".github/workflows/build-coral-modules.yml"
       - "config/**"
       - "scripts/**"
+      - ".ci/**"
   workflow_dispatch:
     inputs:
       adm_build:
@@ -83,6 +84,10 @@ env:
   GASKET_REF: ${{ inputs.gasket_ref || 'main' }}
   EXPECTED_VERMAGIC: ${{ github.event_name == 'push' && '5.13.x SMP mod_unload modversions' || inputs.expected_vermagic }}
   WORK: ${{ github.workspace }}/work
+  # Minimum average speed for the SourceForge kernel download. Baseline: the
+  # last successful download (2026-11-15) moved 124,630,632 bytes in 355 s,
+  # about 351,000 B/s. A slower download fails the run (exit code 3).
+  MIN_DOWNLOAD_BPS: "350000"
 
 jobs:
   build:
@@ -125,7 +130,10 @@ jobs:
           mkdir -p "$WORK/dl" && cd "$WORK/dl"
           WGET="wget -nv --tries=5 --timeout=60 --waitretry=15 --retry-connrefused"
           [ -f toolchain.tar.gz ] || $WGET -O toolchain.tar.gz "$TOOLCHAIN_URL"
-          [ -f kernel.tar.bz2 ]   || $WGET -O kernel.tar.bz2 "$GPL_FOLDER_URL/$KERNEL_TARBALL/download"
+          SF_PREFIX="https://sourceforge.net/projects/asgpl/files/"
+          SF_DIR="${GPL_FOLDER_URL#"$SF_PREFIX"}"
+          FETCH="$GITHUB_WORKSPACE/scripts/fetch-sourceforge.sh"
+          [ -f kernel.tar.bz2 ] || "$FETCH" asgpl "$SF_DIR/$KERNEL_TARBALL" kernel.tar.bz2 "$MIN_DOWNLOAD_BPS"
           # Show what was actually downloaded; SourceForge can return an HTML
           # page instead of the file, and archive names do not always match
           # their real compression format.
@@ -138,7 +146,7 @@ jobs:
             echo "$KERNEL_TARBALL_SHA1  kernel.tar.bz2" | sha1sum -c -
           fi
           if [ -n "$VENDOR_CONFIG" ]; then
-            [ -f vendor.config ] || $WGET -O vendor.config "$GPL_FOLDER_URL/$VENDOR_CONFIG/download"
+            [ -f vendor.config ] || "$FETCH" asgpl "$SF_DIR/$VENDOR_CONFIG" vendor.config
             grep -q '^CONFIG_' vendor.config
             if [ -n "$VENDOR_CONFIG_SHA1" ]; then
               echo "$VENDOR_CONFIG_SHA1  vendor.config" | sha1sum -c -
