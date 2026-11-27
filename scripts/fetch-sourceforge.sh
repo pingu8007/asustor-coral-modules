@@ -33,11 +33,12 @@ echo "::group::Mirror list"
 LIST_URL="https://sourceforge.net/settings/mirror_choices?projectname=${PROJECT}&filename=${FILE_PATH}"
 MIRRORS=$(curl -fsSL --max-time 30 "$LIST_URL" 2>/dev/null \
   | grep -oE '<li id="[a-z0-9-]+"' | sed -E 's/<li id="([^"]+)"/\1/' | sort -u || true)
-if [ -z "$MIRRORS" ]; then
-  echo "Mirror list unavailable, using the static fallback list"
-  MIRRORS="$FALLBACK_MIRRORS"
-fi
-MIRRORS=$(printf '%s\n' auto master $MIRRORS | awk 'NF && !seen[$0]++')
+# The page layout is not a stable API: it has returned only a few ids
+# (e.g. "autoselect"). Always merge in the static list, and drop ids that
+# are page elements rather than mirrors.
+echo "Parsed from mirror page: $(echo $MIRRORS)"
+MIRRORS=$(printf '%s\n' auto master $MIRRORS $FALLBACK_MIRRORS \
+  | grep -vxE 'autoselect' | awk 'NF && !seen[$0]++')
 echo "$MIRRORS" | tr '\n' ' '; echo
 echo "::endgroup::"
 
@@ -58,8 +59,9 @@ probe() {
   # shellcheck disable=SC2086
   set -- $res
   local code="${1:-000}" size="${2:-0}" speed="${3:-0}" ctype="${4:-}"
-  # A mirror counts only if it served real file data, not an HTML page.
-  if { [ "$code" = 206 ] || [ "$code" = 200 ]; } && [ "${size%.*}" -ge $((PROBE_BYTES / 2)) ] \
+  # A mirror counts if it served file data (not an HTML page), even if it was
+  # slow; ranking by speed decides, and the real download enforces MIN_BPS.
+  if { [ "$code" = 206 ] || [ "$code" = 200 ]; } && [ "${size%.*}" -gt 0 ] \
      && [[ "$ctype" != text/* ]]; then
     printf '%s %s\n' "${speed%.*}" "$m"
   else
@@ -96,7 +98,9 @@ fi
 echo "DOWNLOAD_STARTED mirror=$BEST"
 START=$(date +%s)
 set +e
-curl -sS -L --fail --retry 2 --retry-delay 10 "${LIMIT[@]}" -o "$OUT" "$URL"
+# No --retry: curl would retry after a --max-time timeout, multiplying the
+# time limit and hiding a too-slow mirror.
+curl -sS -L --fail "${LIMIT[@]}" -o "$OUT" "$URL"
 RC=$?
 set -e
 ELAPSED=$(( $(date +%s) - START )); [ "$ELAPSED" -gt 0 ] || ELAPSED=1
