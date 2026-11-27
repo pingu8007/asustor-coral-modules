@@ -117,11 +117,15 @@ jobs:
           key: dl-${{ env.KERNEL_TARBALL }}-${{ env.KERNEL_TARBALL_SHA1 }}-${{ env.TOOLCHAIN_URL }}
 
       - name: Download toolchain and kernel source
+        # SourceForge mirrors occasionally stall; fail fast instead of
+        # hanging until the job timeout.
+        timeout-minutes: 30
         run: |
           set -euxo pipefail
           mkdir -p "$WORK/dl" && cd "$WORK/dl"
-          [ -f toolchain.tar.gz ] || wget -nv -O toolchain.tar.gz "$TOOLCHAIN_URL"
-          [ -f kernel.tar.bz2 ]   || wget -nv -O kernel.tar.bz2 "$GPL_FOLDER_URL/$KERNEL_TARBALL/download"
+          WGET="wget -nv --tries=5 --timeout=60 --waitretry=15 --retry-connrefused"
+          [ -f toolchain.tar.gz ] || $WGET -O toolchain.tar.gz "$TOOLCHAIN_URL"
+          [ -f kernel.tar.bz2 ]   || $WGET -O kernel.tar.bz2 "$GPL_FOLDER_URL/$KERNEL_TARBALL/download"
           # Show what was actually downloaded; SourceForge can return an HTML
           # page instead of the file, and archive names do not always match
           # their real compression format.
@@ -134,7 +138,7 @@ jobs:
             echo "$KERNEL_TARBALL_SHA1  kernel.tar.bz2" | sha1sum -c -
           fi
           if [ -n "$VENDOR_CONFIG" ]; then
-            [ -f vendor.config ] || wget -nv -O vendor.config "$GPL_FOLDER_URL/$VENDOR_CONFIG/download"
+            [ -f vendor.config ] || $WGET -O vendor.config "$GPL_FOLDER_URL/$VENDOR_CONFIG/download"
             grep -q '^CONFIG_' vendor.config
             if [ -n "$VENDOR_CONFIG_SHA1" ]; then
               echo "$VENDOR_CONFIG_SHA1  vendor.config" | sha1sum -c -
