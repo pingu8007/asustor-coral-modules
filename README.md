@@ -7,8 +7,8 @@ ADM does not ship these modules and has no DKMS, so they have to be
 cross-compiled against ASUSTOR's published kernel source and loaded with
 `insmod`.
 
-**Status: working on one tested configuration** (AS6704T, ADM 4.3.3.RY62,
-Frigate in Docker). See [Verification](#verification).
+**Status: working on one tested NAS** (AS6704T, ADM 4.3.3.RY62 and
+4.3.4.RBO1, Frigate in Docker). See [Verification](#verification).
 
 > **AI-generated content.** This repository is written and maintained by
 > Claude, an AI model made by Anthropic, acting on behalf of the repository
@@ -20,7 +20,7 @@ Frigate in Docker). See [Verification](#verification).
 
 | Item | Value |
 |---|---|
-| ADM build | 4.3.3.RY62 |
+| ADM build | 4.3.4.RBO1 (also tested on 4.3.3.RY62) |
 | Kernel release | `5.13.x` (literal string; source is 5.13.19) |
 | vermagic | `5.13.x SMP mod_unload modversions` |
 | Architecture | x86-64 |
@@ -105,6 +105,11 @@ Coral M.2 Accelerator, using the artifact built from commit `e4e9182`:
 | Load at boot from a startup script | Loaded, no errors in `dmesg` |
 | Frigate (Docker) | Starts its Edge TPU detector |
 
+After the owner updated the same NAS to ADM 4.3.4.RBO1 (kernel rebuilt
+2026-11-23 with a TCP security patch), the same modules still loaded at boot
+without symbol CRC errors and `/dev/apex_0` was present. The kernel config of
+RBO1 is identical to RY62.
+
 Not tested: long-term stability, other NAS models, other ADM builds, and
 non-root containers. Releases built after `e4e9182` use the same sources and
 config but have not been loaded on hardware individually.
@@ -126,8 +131,9 @@ kernel source (dated 2026-06-11) is older than the kernel shipped in
 between. If any of those patches changed a symbol that `gasket` or `apex`
 imports, `insmod` fails with `disagrees about version of symbol <name>`.
 
-On the tested configuration above the CRCs matched. That result holds only
-for that ADM build: a later ADM update can change the kernel and break it.
+On the tested builds above the CRCs matched, including after the RBO1
+kernel patch. That result holds only for those ADM builds: a later ADM update
+can change the kernel and break it.
 
 A CRC mismatch is rejected before any module code runs, so trying to load the
 modules is safe. `modversions.txt` in the artifact lists the CRCs the modules

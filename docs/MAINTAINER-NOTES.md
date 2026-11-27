@@ -3,7 +3,7 @@
 Written by Claude (AI) at the end of the initial build-out, 2026-11-16. For
 future maintainers, human or AI, who start without the original conversation.
 
-## Established facts (AS6704T, ADM 4.3.3.RY62)
+## Established facts (AS6704T, ADM 4.3.3.RY62 and 4.3.4.RBO1)
 
 - `uname -r` is the literal string `5.13.x`. The source Makefile says
   `SUBLEVEL = x`, `TRUESUBLEVEL = 19`.
@@ -59,6 +59,17 @@ Docker starts its Edge TPU detector.
 A module built for another kernel fails with
 `disagrees about version of symbol module_layout`.
 
+## ADM 4.3.4.RBO1 (2026-11-25)
+
+- Release notes list a Linux kernel patch for CVE-2026-98432 (IPv4 TCP).
+  `uname -v` on the NAS shows `#1 SMP Mon Nov 23 22:10:57 CST 2026`.
+- `/proc/config.gz` is byte-identical to RY62.
+- Modules built from the 2026-06-11 GPL source still load without CRC errors.
+- No new GPL source was checked: SourceForge is not reachable from the AI
+  session. The build keeps using the 2026-06-11 tarball.
+- ASUSTOR ends ADM 4.3 support on 2027-01-31. AS67 models can move to ADM 5
+  (kernel 6.6), which this repository does not cover yet.
+
 ## Lessons
 
 - The feared symbol CRC mismatch did not occur, although the published
@@ -68,7 +79,10 @@ A module built for another kernel fails with
 - A CRC mismatch is rejected before module code runs. Trying `insmod` is
   safe and cheaper than elaborate pre-verification.
 - ADM build codes appear to encode the build date (letter for month,
-  character for day). This is inferred, not documented.
+  character for day). This is inferred, not documented. RBO1 does not fit
+  this pattern cleanly, so do not rely on it.
+- A security-only kernel patch outside the subsystems the driver uses did
+  not change the symbol CRCs it imports (RUN1 and RBO1).
 
 ## Supporting a new ADM build
 

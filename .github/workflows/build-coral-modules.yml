@@ -24,7 +24,7 @@ on:
     inputs:
       adm_build:
         description: "ADM build (selects config/adm-<adm_build>.config)"
-        default: "4.3.3.RY62"
+        default: "4.3.4.RBO1"
         required: true
       gpl_folder_url:
         description: "SourceForge folder holding the kernel GPL source"
@@ -72,7 +72,7 @@ concurrency:
 
 env:
   # `inputs` is empty on push events, so every value needs a fallback.
-  ADM_BUILD: ${{ inputs.adm_build || '4.3.3.RY62' }}
+  ADM_BUILD: ${{ inputs.adm_build || '4.3.4.RBO1' }}
   GPL_FOLDER_URL: ${{ inputs.gpl_folder_url || 'https://sourceforge.net/projects/asgpl/files/ADM4.3.3/ADM4.3.3_x86_64_kernel_5.13.x' }}
   KERNEL_TARBALL: ${{ inputs.kernel_tarball || 'asustor_GPL_linux-5.13.x_20260611.tar.bz2' }}
   KERNEL_TARBALL_SHA1: ${{ github.event_name == 'push' && '5e1ce5bc8824c70c6e663f797284aa624d5cedba' || inputs.kernel_tarball_sha1 }}
