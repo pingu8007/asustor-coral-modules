@@ -251,6 +251,43 @@ jobs:
             modprobe --dump-modversions "$m" | sed "s|^|$m\t|"
           done | tee "$WORK/modversions.txt"
 
+      # Hardware watchdog drivers, not shipped by ADM. The AS67 series has an
+      # ITE IT8625E Super I/O (it87_wdt, CONFIG_IT87_WDT is unset on the NAS)
+      # and an Intel PCH TCO timer (iTCO_wdt, CONFIG_ITCO_WDT=m on the NAS but
+      # the .ko is not on the device). Runs after the Coral modules are
+      # verified, because it changes .config and include/generated.
+      - name: Build watchdog modules
+        run: |
+          set -euxo pipefail
+          cd "$WORK/kernel"
+          # iTCO_wdt is already =m in the NAS config, so the full build made it.
+          ls -l drivers/watchdog/*.ko || true
+          # Enable it87_wdt on top of the NAS config. Only adds the module's
+          # own option; Module.symvers from the full build stays valid.
+          scripts/config --module IT87_WDT
+          make ARCH=x86_64 CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
+          scripts/diffconfig "$NAS_CONFIG" .config | tee "$WORK/watchdog-config-diff.txt"
+          make ARCH=x86_64 CROSS_COMPILE="$CROSS_COMPILE" -j"$(nproc)" modules_prepare
+          make ARCH=x86_64 CROSS_COMPILE="$CROSS_COMPILE" -j"$(nproc)" \
+               M=drivers/watchdog modules
+          mkdir -p "$WORK/watchdog"
+          for m in it87_wdt.ko iTCO_wdt.ko iTCO_vendor_support.ko; do
+            test -f "drivers/watchdog/$m"
+            cp "drivers/watchdog/$m" "$WORK/watchdog/"
+          done
+          cd "$WORK/watchdog"
+          EXPECTED_VERMAGIC=$(printf '%s' "$EXPECTED_VERMAGIC" | sed 's/[[:space:]]*$//')
+          for m in *.ko; do
+            file "$m" | grep -q 'x86-64'
+            modinfo "$m"
+            VM=$(modinfo -F vermagic "$m" | sed 's/[[:space:]]*$//')
+            if [ -n "$EXPECTED_VERMAGIC" ] && [ "$VM" != "$EXPECTED_VERMAGIC" ]; then
+              echo "::error::$m vermagic mismatch. built='$VM' expected='$EXPECTED_VERMAGIC'"
+              exit 1
+            fi
+            modprobe --dump-modversions "$m" | sed "s|^|$m\t|"
+          done | tee "$WORK/watchdog-modversions.txt"
+
       - name: Package
         run: |
           set -euxo pipefail
@@ -261,6 +298,12 @@ jobs:
           # The NAS kernel is built with CONFIG_DEBUG_INFO; drop debug sections
           # to keep the modules small. This does not touch vermagic or CRCs.
           "${CROSS_COMPILE}strip" --strip-debug "$OUT/gasket.ko" "$OUT/apex.ko"
+          # Watchdog modules: not hardware-tested, shipped in a subdirectory.
+          mkdir -p "$OUT/watchdog"
+          cp "$WORK/watchdog/"*.ko "$WORK/watchdog-modversions.txt" \
+             "$WORK/watchdog-config-diff.txt" "$OUT/watchdog/"
+          "${CROSS_COMPILE}strip" --strip-debug "$OUT/watchdog/"*.ko
+          (cd "$OUT/watchdog" && sha256sum *.ko > SHA256SUMS)
           cp "$GITHUB_WORKSPACE/scripts/load.sh" "$GITHUB_WORKSPACE/scripts/coral-tpu-init.sh" "$OUT/"
           chmod +x "$OUT/load.sh" "$OUT/coral-tpu-init.sh"
           cp "$WORK/modversions.txt" "$WORK/config-drift.md" "$OUT/"
